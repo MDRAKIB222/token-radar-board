@@ -22,10 +22,10 @@ const verdictOf = (perHour, net) => perHour >= 40 ? ['Farm now', 'v-farm'] : per
 $('snap').innerHTML = `DefiLlama snapshot <b>${R.as_of}</b> · ${R.total} protocols ≥ $5M TVL<br>model fitted by the program on this snapshot · no name hardcoded`;
 $('kpis').innerHTML = [
   ['Out-of-sample miss', x2(V.wf['0.7'].median), `WF70 walk-forward median · LOO ${x2(V.loo.median)} · pooled ${x2(V.pooled.median)} · bias +${V.bias.toFixed(2)} log · flat ${x2(V.flat.median)}`],
-  ['Range honesty', `${pct(V.coverage.band50)} / ${pct(V.coverage.band80)}`, `stated 50/80 · bands widened ${V.coverage.widen}× · rolling-origin n=${V.coverage.n}`],
+  ['Range honesty', `${pct(V.coverage.band50)} / ${pct(V.coverage.band80)}`, `stated 50/80 · measured rolling-origin n=${V.coverage.n} · bands ×${V.coverage.widen}`],
   ['Token odds · Brier', O.all.cv.brier.toFixed(3), `AUC ${O.all.cv.auc.toFixed(3)} · ${O.all.n} peers · WF ${O.all.wf.brier.toFixed(3)} · grouped ${O.grouped.brier.toFixed(3)} · all-dated ${O.elig.cv.brier.toFixed(3)}`],
   ['Terms survived', '3/7 · 7/7', 'value kept size, hinge, category · odds kept all seven groups · placebos rejected'],
-  ['Worth farming', `${R.rows.filter((r) => farm(r).perHour >= 40).length} of ${R.boardSize}`, `clear $40/hr AFTER T-bill carry, net of ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h at $${state.pos.toLocaleString()}, ${state.weeks} wk`],
+  ['Worth farming', `${R.rows.filter((r) => farm(r).perHour >= 40).length} of ${R.boardSize}`, `clear $40/hr AFTER T-bill carry · best $${Math.max(...R.rows.map(r=>farm(r).perHour)).toFixed(0)}/hr · ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h at $${state.pos.toLocaleString()}`],
   ['Watchlist covered', `${R.watchSize}/${R.watchSize}`, `+${R.boardSize - R.watchSize} pre-token rows beyond the list`],
 ].map(([l, b, s]) => `<div class="kpi"><label>${l}</label><b>${b}</b><span>${s}</span></div>`).join('');
 const flipExample = R.rows.find((r) => r.flipOdds > r.odds && r.flipOdds < 0.95 && farm(r).perHour < 40) || R.rows[0];
@@ -36,14 +36,14 @@ $('formula').innerHTML = `<b>Implied value = token odds × value if it launches.
   `${O.beta[3] >= 0 ? '+' : '−'} ${Math.abs(O.beta[3]).toFixed(2)}·category rate ${O.beta[4] >= 0 ? '+' : '−'} ${Math.abs(O.beta[4]).toFixed(2)}·7d growth + exclusion flags + ${O.beta[8].toFixed(2)}±${O.betaSE[8].toFixed(2)}·sibling-token ${O.beta[9] >= 0 ? '+' : '−'} ${Math.abs(O.beta[9]).toFixed(2)}±${O.betaSE[9].toFixed(2)}·log1p(siblings)), ` +
   `fit on ${O.all.n} dated peers. <b>Sibling-token</b> is defined exactly: the leading name word is normalised (ether.fi/EtherFi merge), and the flag is set when a same-word protocol in this snapshot already records a token, as of ${R.as_of} ` +
   `(${O.family.n} flagged peers across ${O.family.words} words; ${pct(O.family.rateWith)} record a token vs ${pct(O.family.rateWithout)} without; larger families dilute via log1p. Limit: known at snapshot, not listing). ` +
-  `<b>Worked flip:</b> ${esc(flipExample.name)} sits at ${pct(flipExample.odds)} odds and $${farm(flipExample).perHour.toFixed(2)}/hr after carry; ` +
-  `odds of ${pct(flipExample.flipOdds)} at the same TVL would flip it to Farm now ($40/hr) — every row prints its own flip condition. ` +
+  `<b>Worked flip:</b> ${esc(flipExample.name)} sits at ${pct(flipExample.odds,1)} odds and $${farm(flipExample).perHour.toFixed(2)}/hr after carry; ` +
+  `odds of ${pct(flipExample.flipOdds,1)} at the same TVL would flip it to Farm now ($40/hr) — every row prints its own flip condition. ` +
   `Net/hour on this board is always AFTER T-bill carry: charging carry in the verdict but not in the /hr column would flatter the board, so we charge both. The $40/hr bar prices your hour at $40 — below that the same hours earn more elsewhere; Marginal is $10–40. ` +
   `Every coefficient is re-derived from the snapshot at run time; ± is the 200-bootstrap standard error.`;
 
 const LANE_COLORS = ['#3ddc97', '#5cc8ff', '#ffb454', '#7d8aa5', '#4a5a75', '#c65b4e', '#8a6d4b', '#5b7a99', '#6b5b8a'];
 $('accounting').innerHTML = `<h2>Protocol accounting · every protocol accounted for</h2>
-  <p><b>${R.total} protocols = ${R.boardSize} ranked + ${R.total - R.boardSize} set aside.</b> Ranked means pre-token, not an exchange,
+  <p><b>${R.total} protocols = ${R.boardSize} ranked + ${R.lanes.filter((l) => l.name.startsWith('Token')).reduce((a, l) => a + l.n, 0)} already record a token + ${R.lanes.filter((l) => l.name.startsWith('Out')).reduce((a, l) => a + l.n, 0)} set aside.</b> Ranked means pre-token, not an exchange,
   not a versioned/wrapped/staked product of a token that already trades. Bridge: priced tokens → ${V.cleanN + V.asideN} dated → ${V.cleanN} clean fit comps (${V.asideN} hygiene set-asides, named in the Model tab).</p>
   <div class="lanebar">${R.lanes.map((l, i) => `<span style="width:${100 * l.n / R.total}%;background:${LANE_COLORS[i % 9]}"></span>`).join('')}</div>
   <div class="lanes">${R.lanes.map((l, i) => `<div><span><span class="dot" style="background:${LANE_COLORS[i % 9]}"></span>${l.name}</span><b>${l.n}</b></div>`).join('')}</div>`;
@@ -114,7 +114,7 @@ function renderBoard() {
     .filter((r) => r.fm.perHour >= 10 && r.fm.perHour < 40).sort((a, b) => b.fm.perHour - a.fm.perHour).slice(0, 5);
   $('marginals').innerHTML = state.chip === 'farm' && marginals.length
     ? `<div class="card marginals"><h2>Closest marginals · next in line if odds or TVL move (after carry)</h2>` +
-      marginals.map((r) => `<span><b>#${r.rank} ${esc(r.name)}</b> $${r.fm.perHour.toFixed(2)}/hr · odds ${pct(r.odds)} → flip at ${pct(r.flipOdds)}</span>`).join('') + `</div>`
+      marginals.map((r) => `<span><b>#${r.rank} ${esc(r.name)}</b> $${r.fm.perHour.toFixed(2)}/hr · odds ${pct(r.odds,1)} → flip at ${pct(r.flipOdds,1)}</span>`).join('') + `</div>`
     : '';
   $('board').innerHTML = `<tr><th># · range</th><th>Protocol</th><th class="num">TVL</th><th class="num">7d</th><th>Tokenless</th><th>Token odds</th>
     <th class="num">If it launches</th><th class="num">Implied · P25–P75</th><th class="num">Verdict · net</th><th class="num">Net/hour</th></tr>` +
@@ -128,7 +128,7 @@ function renderBoard() {
       <td class="num">${money(r.tvl)}</td>
       <td class="num ${r.chg7 == null ? '' : r.chg7 >= 0 ? 'pos' : 'neg'}">${r.chg7 == null ? '—' : (r.chg7 >= 0 ? '+' : '') + r.chg7.toFixed(1) + '%'}</td>
       <td>${age}</td>
-      <td><span class="oddsbar"><i style="width:${Math.round(100 * r.odds)}%"></i></span>${pct(r.odds)}</td>
+      <td><span class="oddsbar"><i style="width:${Math.round(100 * r.odds)}%"></i></span>${pct(r.odds,1)}</td>
       <td class="num">${money(r.value)}</td>
       <td class="num"><b>${money(r.implied)}</b><div class="sub">${money(r.p25)}–${money(r.p75)} · P10–P90 ${money(r.p10)}–${money(r.p90)}</div></td>
       <td class="num"><span class="verdict ${vc}">${v}</span> ${r.fm.net >= 0 ? '+' : '−'}$${Math.abs(r.fm.net).toFixed(2)}<div class="sub">drop $${r.fm.drop.toFixed(2)} · fees $${r.fm.fees.toFixed(2)} · carry $${r.fm.carry.toFixed(2)}</div></td>
@@ -151,13 +151,13 @@ function renderDetail() {
    <h2>How the implied value is built</h2><div class="wf">
     <div><span>Size curve + hinge at ${money(r.tvl)} TVL</span><b>${money(base)}</b></div>
     <div><span>Category effect (${esc(r.category || '—')}, shrunk k=2)</span><b>×${r.catEff.toFixed(2)} → ${money(r.value)}</b></div>
-    <div><span>Token odds${r.fam ? ' (sibling already records a token)' : ' (no token sibling)'}</span><b>${pct(r.odds)} → implied ${money(r.implied)}</b></div>
+    <div><span>Token odds${r.fam ? ' (sibling already records a token)' : ' (no token sibling)'}</span><b>${pct(r.odds,1)} → implied ${money(r.implied)}</b></div>
     <div><span>P25–P75 / P10–P90</span><b>${money(r.p25)}–${money(r.p75)} / ${money(r.p10)}–${money(r.p90)}</b></div>
     <div><span>Farm verdict at $${state.pos.toLocaleString()}, ${state.weeks} wk (${fm.hours.toFixed(2)}h work, after carry)</span><b class="${vc}">${v} · ${fm.net >= 0 ? '+' : '−'}$${Math.abs(fm.net).toFixed(2)} · $${fm.perHour.toFixed(2)}/hr</b></div></div>
    <div class="flip"><b>What would change my mind:</b> ${fm.perHour >= 40
      ? `odds falling under ${pct(Math.max(0, r.odds * (40 * fm.hours + fm.fees + fm.carry) / Math.max(fm.drop, 1e-9)))} or TVL halving ends the farm case.`
      : r.flipOdds >= 0.99 ? `even 100% token odds would not clear $40/hr at this position — dilution by ${money(r.tvl)} TVL wins; the farmable rows are smaller.`
-     : `token odds at ${pct(r.flipOdds)} (from ${pct(r.odds)}), or TVL roughly doubling at the same odds, flips this to Farm now at the printed position.`} <b>Exit:</b> TVL −40% from ${money(r.tvl)}, or 7d &lt;−15% three weeks running.</div>
+     : `token odds at ${pct(r.flipOdds,1)} (from ${pct(r.odds,1)}), or TVL roughly doubling at the same odds, flips this to Farm now at the printed position.`} <b>Exit:</b> TVL −40% from ${money(r.tvl)}, or 7d &lt;−15% three weeks running.</div>
    <h2>Nearest priced peers · leave-one-out miss, ugly ones kept</h2>
    <p class="sub">Miss direction: under = model predicted below the actual cap, over = predicted above it.</p>
    <table>${peers(r).map((c) => `<tr><td>${esc(c.name)}<div class="sub">${esc(c.cat || '—')}</div></td><td class="num">${money(c.tvl)}</td><td class="num">cap ${money(c.mcap)}</td><td class="num">miss ${x2(c.miss)} ${c.missDir}</td></tr>`).join('')}</table>
@@ -238,6 +238,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
 });
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => {
   state.chip = b.dataset.chip;
+  if (state.chip === 'farm') { state.sort = 'perHour'; $('sort').value = 'perHour'; }
   document.querySelectorAll('#chips button').forEach((x) => x.classList.toggle('on', x === b));
   const rows = visibleRows();
   if (rows.length && !rows.some((r) => r.slug === state.sel)) state.sel = rows[0].slug;
