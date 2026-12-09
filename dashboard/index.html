@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token Launch Radar — pre-token protocols ranked by implied launch value</title>
+<link rel="stylesheet" href="app.css"></head>
+<body>
+<header>
+  <div class="brand"><span class="mark"></span><div>
+    <h1>TOKEN LAUNCH RADAR</h1>
+    <p>Pre-token protocols ranked by what a launch would be worth if the record stayed as it is — and what to do about each one.</p>
+  </div></div>
+  <div class="snap" id="snap"></div>
+</header>
+<section class="kpis" id="kpis"></section>
+<p class="formula" id="formula"></p>
+<section class="grid2">
+  <div class="card" id="accounting"></div>
+  <div class="card warn" id="never"></div>
+</section>
+<p class="integrity" id="integrity"></p>
+<section class="grid3" id="courts"></section>
+<nav class="tabs">
+  <button data-tab="board" class="on">Board</button>
+  <button data-tab="ledger">Ledger · all protocols</button>
+  <button data-tab="model">Model &amp; validation</button>
+  <span class="tabnote" id="tabnote"></span>
+</nav>
+<section id="controls">
+  <div class="chips" id="chips"></div>
+  <label>Position $<input type="range" id="pos" min="500" max="25000" step="500"><b id="posv"></b></label>
+  <label>Horizon <input type="range" id="weeks" min="4" max="26" step="1"><b id="weeksv"></b></label>
+  <label>Search <input type="search" id="q" placeholder="name, slug, category, chain…"></label>
+  <label>Category <select id="cat"></select></label>
+  <label>Sort <select id="sort">
+    <option value="rank">Rank (implied value)</option><option value="perHour">Net / hour</option>
+    <option value="odds">Token odds</option><option value="tvl">TVL</option><option value="chg">7-day change</option>
+  </select></label>
+  <button id="csv">CSV</button><button id="reset">Reset</button>
+</section>
+<p class="boardnote" id="boardnote"></p>
+<main>
+  <div id="tablewrap"><table id="board"></table></div>
+  <aside id="detail"></aside>
+</main>
+<section id="ledger" hidden></section>
+<section id="modeltab" hidden></section>
+<footer id="foot"></footer>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body></html>
