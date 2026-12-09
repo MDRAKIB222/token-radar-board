@@ -22,9 +22,9 @@ const verdictOf = (perHour, net) => perHour >= 40 ? ['Farm now', 'v-farm'] : per
 $('snap').innerHTML = `DefiLlama snapshot <b>${R.as_of}</b> · ${R.total} protocols ≥ $5M TVL<br>model fitted by the program on this snapshot · no name hardcoded`;
 $('kpis').innerHTML = [
   ['Out-of-sample miss', x2(V.wf['0.7'].median), `WF70 walk-forward median · LOO ${x2(V.loo.median)} · pooled ${x2(V.pooled.median)} · bias +${V.bias.toFixed(2)} log · flat ${x2(V.flat.median)}`],
-  ['Range honesty', `${pct(V.coverage.band50)} / ${pct(V.coverage.band80)}`, `stated 50/80 · measured rolling-origin n=${V.coverage.n} · bands ×${V.coverage.widen}`],
+  ['Range honesty', `${pct(V.coverage.band50)} / ${pct(V.coverage.band80)}`, `stated 50/80 · measured rolling-origin n=${V.coverage.n} · conformal bands`],
   ['Token odds · Brier', O.all.cv.brier.toFixed(3), `AUC ${O.all.cv.auc.toFixed(3)} · ${O.all.n} peers · WF ${O.all.wf.brier.toFixed(3)} · grouped ${O.grouped.brier.toFixed(3)} · all-dated ${O.elig.cv.brier.toFixed(3)}`],
-  ['Terms survived', '3/7 · 7/7', 'value kept size, hinge, category · odds kept all seven groups · placebos rejected'],
+  ['Terms survived', '3/7 · 8/8', 'value kept size, hinge, category · odds kept all eight groups · placebos rejected'],
   ['Worth farming', `${R.rows.filter((r) => farm(r).perHour >= 40).length} of ${R.boardSize}`, `clear $40/hr AFTER T-bill carry · best $${Math.max(...R.rows.map(r=>farm(r).perHour)).toFixed(0)}/hr · ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h at $${state.pos.toLocaleString()}`],
   ['Watchlist covered', `${R.watchSize}/${R.watchSize}`, `+${R.boardSize - R.watchSize} pre-token rows beyond the list`],
 ].map(([l, b, s]) => `<div class="kpi"><label>${l}</label><b>${b}</b><span>${s}</span></div>`).join('');
@@ -33,9 +33,9 @@ $('formula').innerHTML = `<b>Implied value = token odds × value if it launches.
   `log cap = ${V.beta[0].toFixed(2)}±${V.betaSE[0].toFixed(2)} + ${V.beta[1].toFixed(3)}±${V.betaSE[1].toFixed(3)}·log TVL + ${V.beta[2].toFixed(3)}±${V.betaSE[2].toFixed(3)}·hinge max(0, log TVL−20) + ${V.beta[3].toFixed(2)}±${V.betaSE[3].toFixed(2)}·category (shrunk, k=2) — slope ${V.beta[1].toFixed(2)} below ~$485M TVL, ${(V.beta[1] + V.beta[2]).toFixed(2)} above, giants fitted not capped, ` +
   `quantile-0.45 fitted on ${V.cleanN} clean priced comps (${V.asideN} set aside, named below); median LOO bias +${V.bias.toFixed(2)} log kept on purpose: under-promise value, because verdicts spend real hours. ` +
   `Odds = logit(${O.beta[0].toFixed(2)} + ${O.beta[1].toFixed(2)}·years tokenless + ${O.beta[2].toFixed(2)}·log TVL ` +
-  `${O.beta[3] >= 0 ? '+' : '−'} ${Math.abs(O.beta[3]).toFixed(2)}·category rate ${O.beta[4] >= 0 ? '+' : '−'} ${Math.abs(O.beta[4]).toFixed(2)}·7d growth + exclusion flags + ${O.beta[8].toFixed(2)}±${O.betaSE[8].toFixed(2)}·sibling-token ${O.beta[9] >= 0 ? '+' : '−'} ${Math.abs(O.beta[9]).toFixed(2)}±${O.betaSE[9].toFixed(2)}·log1p(siblings)), ` +
+  `${O.beta[3] >= 0 ? '+' : '−'} ${Math.abs(O.beta[3]).toFixed(2)}·category rate ${O.beta[4] >= 0 ? '+' : '−'} ${Math.abs(O.beta[4]).toFixed(2)}·7d growth + exclusion flags + ${O.beta[8].toFixed(2)}±${O.betaSE[8].toFixed(2)}·sibling-token ${O.beta[9] >= 0 ? '+' : '−'} ${Math.abs(O.beta[9]).toFixed(2)}±${O.betaSE[9].toFixed(2)}·log1p(siblings) + ${O.beta[10].toFixed(2)}±${O.betaSE[10].toFixed(2)}·log(largest token-sibling TVL)−17), ` +
   `fit on ${O.all.n} dated peers. <b>Sibling-token</b> is defined exactly: the leading name word is normalised (ether.fi/EtherFi merge), and the flag is set when a same-word protocol in this snapshot already records a token, as of ${R.as_of} ` +
-  `(${O.family.n} flagged peers across ${O.family.words} words; ${pct(O.family.rateWith)} record a token vs ${pct(O.family.rateWithout)} without; larger families dilute via log1p. Limit: known at snapshot, not listing). ` +
+  `(${O.family.n} flagged peers across ${O.family.words} words; ${pct(O.family.rateWith)} record a token vs ${pct(O.family.rateWithout)} without; larger families dilute via log1p, and a bigger token-recording sibling raises odds further. Limit: known at snapshot, not listing). ` +
   `<b>Worked flip:</b> ${esc(flipExample.name)} sits at ${pct(flipExample.odds,1)} odds and $${farm(flipExample).perHour.toFixed(2)}/hr after carry; ` +
   `odds of ${pct(flipExample.flipOdds,1)} at the same TVL would flip it to Farm now ($40/hr) — every row prints its own flip condition. ` +
   `Net/hour on this board is always AFTER T-bill carry: charging carry in the verdict but not in the /hr column would flatter the board, so we charge both. The $40/hr bar prices your hour at $40 — below that the same hours earn more elsewhere; Marginal is $10–40. ` +
@@ -55,7 +55,7 @@ $('never').innerHTML = `<h2>Never ranked — the giants a raw model puts on top<
 $('integrity').textContent = `✓ this table = board.json: ${R.boardSize}/${R.boardSize} rows recomputed here · ranks 1–${R.boardSize} in order, implied never rises · ` +
   `total implied ${money(R.totalImplied)} · checksum ${R.checksum} · watchlist ${R.watchSize}/${R.watchSize} · ledger ${R.total}/${R.total} accounted once · placebos rejected`;
 
-const termNames = ['base rate only', '+ years tokenless', '+ log TVL (size)', '+ category rate (shrunk)', '+ 7-day growth', '+ exclusion flags', '+ sibling already has token', '+ log1p(siblings) (full)'];
+const termNames = ['base rate only', '+ years tokenless', '+ log TVL (size)', '+ category rate (shrunk)', '+ 7-day growth', '+ exclusion flags', '+ sibling already has token', '+ log1p(siblings)', '+ largest token sibling (full)'];
 $('courts').innerHTML = `
  <div class="card"><h2>Value model · terms in order</h2>
   <table><tr><th>Term</th><th class="num">LOO miss</th><th class="num">WF70</th><th class="num">Pooled</th><th></th></tr>
@@ -80,7 +80,7 @@ $('courts').innerHTML = `
   <tr><td>P25–P75</td><td class="num">50%</td><td class="num">${pct(V.coverage.band50)} rolling-origin</td></tr>
   <tr><td>P10–P90</td><td class="num">80%</td><td class="num">${pct(V.coverage.band80)} rolling-origin</td></tr>
   <tr><td>Rank ranges</td><td class="num">P10–P90</td><td class="num">200 bootstrap refits</td></tr></table>
-  <p>Reading it: size is the signal and the bands are honest about the rest — bands widened ${V.coverage.widen}× from LOO residual quantiles (1.05 vs 1.1 evaluated in-runtime; the closer, narrower one is used), measured coverage
+  <p>Reading it: size is the signal and the bands are honest about the rest — finite-sample conformal levels from LOO residual quantiles (untuned, no widening factor), measured coverage
   ${pct(V.coverage.band50)}/${pct(V.coverage.band80)} against stated 50/80, so a ${x2(V.loo.median)} LOO median miss shows its range
   rather than a point pretending to be a price. The ${V.asideN} set-aside comps are why they are out: their caps miss by far more, printed in the Model tab.</p></div>`;
 
@@ -218,7 +218,7 @@ function renderModel() {
     <tr><td>Odds Brier / AUC, all ${O.elig.n} dated</td><td class="num">${O.elig.cv.brier.toFixed(3)} / ${O.elig.cv.auc.toFixed(3)}</td></tr>
     <tr><td>Sibling-token peers recording a token</td><td class="num">${pct(O.family.rateWith)} (${O.family.n} peers, ${O.family.words} words) vs ${pct(O.family.rateWithout)} without</td></tr>
     <tr><td>Odds family-grouped Brier / AUC</td><td class="num">${O.grouped.brier.toFixed(3)} / ${O.grouped.auc.toFixed(3)} (${O.grouped.groups} families, none straddling folds)</td></tr>
-    <tr><td>Range coverage P25–P75 / P10–P90 (bands ×${V.coverage.widen})</td><td class="num">${pct(V.coverage.band50)} / ${pct(V.coverage.band80)} (n=${V.coverage.n})</td></tr>
+    <tr><td>Range coverage P25–P75 / P10–P90 (conformal bands)</td><td class="num">${pct(V.coverage.band50)} / ${pct(V.coverage.band80)} (n=${V.coverage.n})</td></tr>
     <tr><td>Rank ranges + coefficient SEs</td><td class="num">200 seeded bootstrap refits</td></tr>
     <tr><td>Farm net/hour divisor (after carry)</td><td class="num">${(R.farm.setupH + R.farm.weeklyH * R.farm.weeks).toFixed(2)}h = ${R.farm.setupH}h setup + ~10 min/wk × ${R.farm.weeks} wk</td></tr></table>
     <p><b>Selection caveat, printed:</b> this model is the best of thousands of searched branches (nested validation, WF70 held back); neighbouring branches plateau near ×2.0, so expect the plateau, not the headline — significance at n=${V.cleanN} is not claimed. Refused: tight hygiene, sibling-in-value, stopword rules, per-segment bands, watchlist flag.</p>

@@ -160,16 +160,17 @@ export function familyFlags(P: SnapshotProtocol[]): Map<string, number[]> {
   const out = new Map<string, number[]>();
   for (const p of P) {
    const sibs = byKey.get(leadKey(p))!.filter((q) => q.slug !== p.slug);
-   out.set(p.slug, [sibs.some(hasToken) ? 1 : 0, Math.log1p(sibs.length)]);
+   const tok = sibs.filter(hasToken);
+   out.set(p.slug, [tok.length ? 1 : 0, Math.log1p(sibs.length), tok.length ? Math.log(Math.max(...tok.map((q) => q.tvl_usd))) - 17 : 0]);
   }
   return out;
 }
-function oddsFeats(p: SnapshotProtocol, asOf: string, rate: Map<string, number>, fam: Map<string, number[]>, upto = 10): number[] {
+function oddsFeats(p: SnapshotProtocol, asOf: string, rate: Map<string, number>, fam: Map<string, number[]>, upto = 11): number[] {
   const age = (ageDays(asOf, p.listed_at) ?? 0) / 365.25;
   const chg = clamp(p.change_7d ?? 0, -50, 50) / 50;
   const all = [1, age, ltvl(p), rate.get(p.category ?? '—') ?? 0, chg,
    OUT_CATS.has(p.category ?? '') ? 1 : 0, VERSIONED.test(p.name) ? 1 : 0, WRAPPED.test(p.name) ? 1 : 0,
-   ...(fam.get(p.slug) ?? [0, 0])];
+   ...(fam.get(p.slug) ?? [0, 0, 0])];
   return all.slice(0, upto);
 }
 function brierAuc(pred: number[], y: number[]) {
@@ -179,7 +180,7 @@ function brierAuc(pred: number[], y: number[]) {
   for (const a of pos) for (const b of neg) wins += a > b ? 1 : a === b ? 0.5 : 0;
   return { brier, auc: wins / (pos.length * neg.length) };
 }
-function evalOdds(dated: SnapshotProtocol[], asOf: string, fam: Map<string, number[]>, upto = 10, foldOf?: number[]) {
+function evalOdds(dated: SnapshotProtocol[], asOf: string, fam: Map<string, number[]>, upto = 11, foldOf?: number[]) {
   const y = dated.map((p) => (hasToken(p) ? 1 : 0));
   const pred = new Array(dated.length).fill(0);
   for (let fold = 0; fold < 10; fold++) {
@@ -208,7 +209,7 @@ function evalGrouped(dated: SnapshotProtocol[], asOf: string, fam: Map<string, n
    const f = sizes.indexOf(Math.min(...sizes));
    idxs.forEach((i) => { foldOf[i] = f; }); sizes[f] += idxs.length;
   }
-  return { ...evalOdds(dated, asOf, fam, 10, foldOf).cv, groups: groups.size };
+  return { ...evalOdds(dated, asOf, fam, 11, foldOf).cv, groups: groups.size };
 }
 export const FARM = { position: 1000, dropShare: 0.12, pointsWeight: 2.5, weeks: 12, tbill: 0.043, setupH: 0.75, weeklyH: 0.17 };
 const CHAIN_FEE: Record<string, number> = { Ethereum: 3, Solana: 0.25, Base: 0.4, Arbitrum: 0.4, Optimism: 0.4, Polygon: 0.1, BSC: 0.3, Avalanche: 0.5, Bitcoin: 2 };
@@ -255,7 +256,7 @@ export function buildRadar(snap: Snapshot) {
    for (const frac of [0.5, 0.6, 0.7]) {
      const cut = Math.floor(clean.length * frac), train = byDate.slice(0, cut), test = byDate.slice(cut);
      const trainRes = train.map((p, i) => Math.log(p.mcap_usd!) - predictLog(fitValue(train.filter((_, j) => j !== i)), p)).sort((a, b) => a - b);
-     const tq = (f: number) => trainRes[clamp(Math.floor(f * trainRes.length), 0, trainRes.length - 1)]! * widen;
+     const tq = (f: number) => trainRes[clamp(Math.floor(Math.min(1, Math.ceil((trainRes.length + 1) * f) / trainRes.length) * trainRes.length), 0, trainRes.length - 1)]! * widen;
      const f = fitValue(train);
      for (const p of test) {
        const r = Math.log(p.mcap_usd!) - predictLog(f, p);
@@ -264,10 +265,8 @@ export function buildRadar(snap: Snapshot) {
    }
    return { band50: c50 / n, band80: c80 / n, n, widen };
   };
-  const covOptions = [covAt(1.05), covAt(1.1)];
-  const coverage = covOptions.reduce((best, c) =>
-   Math.abs(c.band50 - 0.5) + Math.abs(c.band80 - 0.8) < Math.abs(best.band50 - 0.5) + Math.abs(best.band80 - 0.8) - 1e-12 ? c : best);
-  const quant = (f: number) => sortedRes[clamp(Math.floor(f * sortedRes.length), 0, sortedRes.length - 1)]! * coverage.widen;
+  const coverage = covAt(1); // finite-sample conformal levels, untuned
+  const quant = (f: number) => sortedRes[clamp(Math.floor(Math.min(1, Math.ceil((sortedRes.length + 1) * f) / sortedRes.length) * sortedRes.length), 0, sortedRes.length - 1)]!;
   const rq = { p10: quant(0.1), p25: quant(0.25), p75: quant(0.75), p90: quant(0.9) };
   const fam = familyFlags(P);
   const datedAll = P.filter((p) => p.listed_at);
@@ -279,7 +278,7 @@ export function buildRadar(snap: Snapshot) {
    sigmoid(oddsFeats(p, asOf, r, fam).reduce((s, v, j) => s + v * beta[j]!, 0));
   const eligible = datedAll;
   const oddsEvalAll = evalOdds(dated, asOf, fam), oddsEvalElig = evalOdds(eligible, asOf, fam);
-  const oddsTerms = [1, 2, 3, 4, 5, 8, 9, 10].map((upto) => { const e = evalOdds(dated, asOf, fam, upto); return { upto, ...e.cv, wf: e.wf.brier }; });
+  const oddsTerms = [1, 2, 3, 4, 5, 8, 9, 10, 11].map((upto) => { const e = evalOdds(dated, asOf, fam, upto); return { upto, ...e.cv, wf: e.wf.brier }; });
   const famPeers = dated.filter((p) => fam.get(p.slug)![0]), noFamPeers = dated.filter((p) => !fam.get(p.slug)![0]);
   const family = { n: famPeers.length, words: new Set(famPeers.map(leadKey)).size,
    rateWith: famPeers.filter(hasToken).length / Math.max(famPeers.length, 1),
