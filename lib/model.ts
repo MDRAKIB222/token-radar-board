@@ -224,14 +224,13 @@ export function farmMath(implied: number, tvl: number, chain: string, pos = FARM
 }
 const money = (v: number) => v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M`
   : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}k` : `$${v.toFixed(0)}`;
-function farmSteps(p: SnapshotProtocol, implied: number, odds: number, verdict: string): string[] {
-  const chain = p.chains[0] ?? 'its cheapest chain';
+function farmSteps(p: SnapshotProtocol, implied: number, odds: number, verdict: string, chain: string): string[] {
   const fm = farmMath(implied, p.tvl_usd, chain);
   const cat = (p.category ?? 'protocol').toLowerCase();
   return [
-   `Fresh wallet, bridge $${FARM.position.toLocaleString()} to ${chain} (gas ≈ $${(CHAIN_FEE[chain] ?? 0.6).toFixed(2)}); use it only for ${p.name} so activity reads as one user.`,
-   `Deposit into ${p.name}'s core ${cat} product: share ${(100 * FARM.position / (p.tvl_usd + FARM.position)).toFixed(3)}% of ${money(p.tvl_usd)} TVL.`,
-   `Use the product as documented weekly for ${FARM.weeks} weeks (~10 min/wk, ${fm.hours.toFixed(1)}h all-in).`,
+   `Fresh wallet, bridge $${FARM.position.toLocaleString()} to ${chain}, its cheapest chain (gas ≈ $${(CHAIN_FEE[chain] ?? 0.6).toFixed(2)}; fees = 8 × gas, same chain the board row prices); use it only for ${p.name} so activity reads as one user.`,
+   `Deposit into ${p.name}'s core ${cat} product: share ${(() => { const s = 100 * FARM.position / (p.tvl_usd + FARM.position); return s < 0.001 ? s.toFixed(5) : s.toFixed(3); })()}% of ${money(p.tvl_usd)} TVL.`,
+   `Use the product as documented weekly for ${FARM.weeks} weeks (10.2 min/wk, ${fm.hours.toFixed(1)}h all-in).`,
    `Join official Discord/X, do published quests — points usually weight named tasks above raw size.`,
    `Exit if TVL falls 40% from ${money(p.tvl_usd)} or 7d change stays below -15% for three weeks.`,
    `Expected value: 12% drop (2.5x points weight) on ${money(implied)} implied pays ≈ $${fm.drop.toFixed(2)} gross, $${fm.net.toFixed(2)} net of $${fm.fees.toFixed(2)} fees and $${fm.carry.toFixed(2)} carry — $${fm.perHour.toFixed(2)}/hr after carry; at $10,000, $${farmMath(implied, p.tvl_usd, chain, 10000).perHour.toFixed(2)}/hr. Verdict: ${verdict}.`,
@@ -343,7 +342,7 @@ export function buildRadar(snap: Snapshot) {
      fam: fam.get(p.slug)![0]!, sibs: Math.round(Math.expm1(fam.get(p.slug)![1]!)),
      rankLo: rlo, rankHi: rhi, verdict, net: fm.net, perHour: fm.perHour, drop: fm.drop,
      fees: fm.fees, carry: fm.carry, hours: fm.hours, flipOdds,
-     steps: farmSteps(p, s.implied, s.odds, verdict),
+     steps: farmSteps(p, s.implied, s.odds, verdict, chain),
    };
   });
   const board: BoardRow[] = rows.map((r) => {
