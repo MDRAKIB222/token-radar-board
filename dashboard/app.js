@@ -165,7 +165,7 @@ function renderDetail() {
    <h2 style="margin-top:10px">Sensitivity · implied if TVL × odds move</h2>
    <table><tr><th>TVL \\ odds</th><th class="num">×0.5</th><th class="num">today</th><th class="num">×1.5</th></tr>
    ${sens.map((row, i) => `<tr><td>${['×0.5', 'today', '×2'][i]}</td>${row.map((c) => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>
-   <p class="sub">Odds are capped at 99% in this grid, so at ${pct(r.odds)} odds the ×1.5 column saturates and matches today by design — not a copy-paste.</p>
+   ${r.odds >= 0.66 ? `<p class="sub">Odds are capped at 99% in this grid: at ${pct(r.odds, 1)} odds the ×1.5 column is capped at 99% (not ${pct(1.5 * r.odds, 1)}), so it sits near today by design — not a copy-paste.</p>` : ''}
    <h2 style="margin-top:10px">Farm plan · costed and timed</h2>
    <ol class="steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
    <p class="sub">Break-even drop $${(fm.fees + fm.carry).toFixed(2)} (fees + carry); the $40/hr bar needs $${(40 * fm.hours + fm.fees + fm.carry).toFixed(2)}. At a $10,000 ticket the same plan nets $${farm(r, 10000).net.toFixed(2)} ($${farm(r, 10000).perHour.toFixed(2)}/hr) — hours fixed, /hr scales with ticket until share dilutes.</p>`;
