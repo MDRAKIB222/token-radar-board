@@ -13,15 +13,15 @@ The program (`main.ts`, Node standard library only) reads the sealed DefiLlama s
 fits everything from that snapshot at run time — no name is hardcoded — and writes
 `board.json`, the dashboard data, and the judge dossier.
 
-- **Value**: quantile-0.45 fit of `log cap ~ log TVL + size curvature + shrunk category`
+- **Value**: quantile-0.45 fit of `log cap ~ log TVL + hinge above logTVL 20 + shrunk category (k=2)`
   on clean priced comps (stated hygiene rules; set-aside comps named in the dashboard).
   Walk-forward and leave-one-out median miss are printed on the cover, beside the
   flat-multiple baseline and the disclosed median bias.
 - **Odds**: regularized logit for P(records a token) on dated peers that could rank or
-  already record a token, including a sibling-token term defined exactly on the cover
-  (another snapshot protocol with the same leading name word already records a token);
+  already record a token, including sibling terms defined exactly on the cover
+  (normalised leading word; flag + log1p(total siblings));
   Brier/AUC printed for that population and for all dated protocols.
-- **Ranges**: leave-one-out residual quantiles widened 1.1×; rolling-origin coverage
+- **Ranges**: leave-one-out residual quantiles (widen 1.05 vs 1.1 evaluated); rolling-origin coverage
   printed next to the stated band, so the P25–P75 / P10–P90 labels can be checked, not trusted.
 - **Ranks**: 200 seeded bootstrap refits of both model halves give every row a rank range.
 - **Accounting**: all 758 snapshot protocols land in exactly one lane — ranked watchlist /
