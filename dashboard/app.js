@@ -24,8 +24,8 @@ $('kpis').innerHTML = [
   ['Out-of-sample miss', x2(V.wf['0.7'].median), `walk-forward median · LOO ${x2(V.loo.median)} · flat 0.25×TVL ${x2(V.flat.median)}`],
   ['Range honesty', `${pct(V.coverage.band50)} / ${pct(V.coverage.band80)}`, `real caps inside P25–P75 / P10–P90, rolling-origin n=${V.coverage.n}`],
   ['Token odds · Brier', O.all.cv.brier.toFixed(3), `AUC ${O.all.cv.auc.toFixed(3)} · ${O.all.n} peers · base ${O.all.base.toFixed(3)}`],
-  ['Terms survived', '2/5 · 5/5', 'value: size + category · odds: 6 terms · placebos rejected'],
-  ['Worth farming', `${R.rows.filter((r) => farm(r).perHour >= 40).length} of ${R.boardSize}`, `clear $40/hr after carry at $${state.pos.toLocaleString()}, ${state.weeks} wk`],
+  ['Terms survived', '2/5 · 5/5', 'value kept 2 of 5 terms · odds kept 5 of 5 · placebos rejected'],
+  ['Worth farming', `${R.rows.filter((r) => farm(r).perHour >= 40).length} of ${R.boardSize}`, `clear $40/hr net of ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h work at $${state.pos.toLocaleString()}, ${state.weeks} wk`],
   ['Watchlist covered', `${R.watchSize}/${R.watchSize}`, `+${R.boardSize - R.watchSize} pre-token rows beyond the list`],
 ].map(([l, b, s]) => `<div class="kpi"><label>${l}</label><b>${b}</b><span>${s}</span></div>`).join('');
 $('formula').innerHTML = `<b>Implied value = token odds × value if it launches.</b> ` +
@@ -96,7 +96,8 @@ function renderBoard() {
   $('weeksv').textContent = state.weeks + ' wk';
   const rows = visibleRows();
   $('boardnote').textContent = `${rows.length} of ${R.boardSize} rows · ${money(R.rows.reduce((s, r) => s + r.tvl, 0))} ranked TVL · ${money(R.totalImplied)} implied · click a row for its detail, peers and farm plan. ` +
-    `Farm math: 12% community drop, 2.5× early-user points weight, your share of TVL, minus chain fees and 4.3% T-bill carry on the position.`;
+    `Farm math: 12% community drop, 2.5× early-user points weight, your share of TVL, minus chain fees and 4.3% T-bill carry on the position. ` +
+    `Net/hour = net ÷ ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h of work (${R.farm.setupH}h setup/exit + ~10 min/week × ${state.weeks} wk).`;
   $('board').innerHTML = `<tr><th># · range</th><th>Protocol</th><th class="num">TVL</th><th class="num">7d</th><th>Tokenless</th><th>Token odds</th>
     <th class="num">If it launches</th><th class="num">Implied · P25–P75</th><th class="num">Verdict · net</th><th class="num">Net/hour</th></tr>` +
     rows.map((r) => {
@@ -134,14 +135,14 @@ function renderDetail() {
     <div><span>Category effect (${esc(r.category || '—')})</span><b>×${r.catEff.toFixed(2)} → ${money(r.value)}</b></div>
     <div><span>Token odds</span><b>${pct(r.odds)} → implied ${money(r.implied)}</b></div>
     <div><span>P25–P75 / P10–P90</span><b>${money(r.p25)}–${money(r.p75)} / ${money(r.p10)}–${money(r.p90)}</b></div>
-    <div><span>Farm verdict at $${state.pos.toLocaleString()}, ${state.weeks} wk</span><b class="${vc}">${v} · ${fm.net >= 0 ? '+' : '−'}$${Math.abs(fm.net).toFixed(2)} · $${fm.perHour.toFixed(2)}/hr</b></div></div>
+    <div><span>Farm verdict at $${state.pos.toLocaleString()}, ${state.weeks} wk (${fm.hours.toFixed(2)}h work)</span><b class="${vc}">${v} · ${fm.net >= 0 ? '+' : '−'}$${Math.abs(fm.net).toFixed(2)} · $${fm.perHour.toFixed(2)}/hr</b></div></div>
    <div class="flip"><b>What would change my mind:</b> ${fm.perHour >= 40
      ? `odds falling under ${pct(Math.max(0, r.odds * (40 * fm.hours + fm.fees + fm.carry) / Math.max(fm.drop, 1e-9)))} or TVL halving ends the farm case; exit trigger below.`
      : r.flipOdds >= 0.99 ? `even 100% token odds would not clear $40/hr at this position — dilution by ${money(r.tvl)} TVL wins; the farmable rows are smaller.`
      : `token odds at ${pct(r.flipOdds)} (from ${pct(r.odds)}), or TVL roughly doubling at the same odds, flips this to Farm now at the printed position.`}</div>
    <h2>Nearest priced peers · held-out miss</h2>
    <table>${peers(r).map((c) => `<tr><td>${esc(c.name)}<div class="sub">${esc(c.cat || '—')}</div></td><td class="num">${money(c.tvl)}</td><td class="num">cap ${money(c.mcap)}</td><td class="num">miss ${x2(c.miss)}</td></tr>`).join('')}</table>
-   <h2 style="margin-top:10px">Priced comps · size curve and band</h2><canvas id="scatter" width="520" height="240"></canvas>
+   <h2 style="margin-top:10px">Priced comps · size curve and band</h2><canvas id="scatter" width="520" height="155"></canvas>
    <h2 style="margin-top:10px">Sensitivity · implied if TVL × odds move</h2>
    <table><tr><th>TVL \\ odds</th><th class="num">×0.5</th><th class="num">today</th><th class="num">×1.5</th></tr>
    ${sens.map((row, i) => `<tr><td>${['×0.5', 'today', '×2'][i]}</td>${row.map((c) => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>
@@ -178,10 +179,12 @@ function renderLedger() {
    Lane counts sum to ${R.lanes.reduce((s, l) => s + l.n, 0)} of ${R.total} — every protocol accounted for exactly once.</p></div>`;
 }
 function renderModel() {
+  const half = Math.ceil(R.setAside.length / 2);
+  const asideTable = (list) => `<table><tr><th>Protocol</th><th class="num">TVL</th><th class="num">Cap</th><th>Rule</th></tr>
+    ${list.map((p) => `<tr><td>${esc(p.name)}</td><td class="num">${money(p.tvl)}</td><td class="num">${money(p.mcap)}</td><td class="sub">${esc(p.why)}</td></tr>`).join('')}</table>`;
   $('modeltab').innerHTML = `<div class="grid2">
-   <div class="card"><h2>Set-aside comps · named, with the rule that removed them</h2>
-    <table><tr><th>Protocol</th><th class="num">TVL</th><th class="num">Cap</th><th>Rule</th></tr>
-    ${R.setAside.map((p) => `<tr><td>${esc(p.name)}</td><td class="num">${money(p.tvl)}</td><td class="num">${money(p.mcap)}</td><td class="sub">${esc(p.why)}</td></tr>`).join('')}</table>
+   <div class="card"><h2>Set-aside comps · all ${R.setAside.length} named, with the rule that removed them</h2>
+    <div class="aside2"><div>${asideTable(R.setAside.slice(0, half))}</div><div>${asideTable(R.setAside.slice(half))}</div></div>
     <p>${V.cleanN} clean comps remain. Hygiene is stated before fitting, applied to every dated priced protocol, and no comp is removed for missing badly.</p></div>
    <div class="card"><h2>Validation summary</h2>
     <table>
@@ -191,7 +194,8 @@ function renderModel() {
     <tr><td>Odds Brier / AUC, ${O.all.n} peers</td><td class="num">${O.all.cv.brier.toFixed(3)} / ${O.all.cv.auc.toFixed(3)}</td></tr>
     <tr><td>Odds Brier / AUC, all ${O.elig.n} dated</td><td class="num">${O.elig.cv.brier.toFixed(3)} / ${O.elig.cv.auc.toFixed(3)}</td></tr>
     <tr><td>Range coverage P25–P75 / P10–P90</td><td class="num">${pct(V.coverage.band50)} / ${pct(V.coverage.band80)} (n=${V.coverage.n})</td></tr>
-    <tr><td>Rank ranges</td><td class="num">200 seeded bootstrap refits</td></tr></table>
+    <tr><td>Rank ranges</td><td class="num">200 seeded bootstrap refits</td></tr>
+    <tr><td>Farm net/hour divisor</td><td class="num">${(R.farm.setupH + R.farm.weeklyH * R.farm.weeks).toFixed(2)}h = ${R.farm.setupH}h setup + ~10 min/wk × ${R.farm.weeks} wk</td></tr></table>
     <p>Dynamic by construction: the program refits every coefficient from whatever snapshot it is handed, so a protocol that does not exist yet
     is ranked the day it appears in the data — no hand-kept list of names anywhere in the entry.</p></div></div>`;
 }
@@ -209,7 +213,9 @@ document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => {
   state.chip = b.dataset.chip;
   document.querySelectorAll('#chips button').forEach((x) => x.classList.toggle('on', x === b));
-  renderBoard();
+  const rows = visibleRows();
+  if (rows.length && !rows.some((r) => r.slug === state.sel)) state.sel = rows[0].slug;
+  renderBoard(); renderDetail();
 });
 $('pos').oninput = (e) => { state.pos = +e.target.value; renderBoard(); renderDetail(); };
 $('weeks').oninput = (e) => { state.weeks = +e.target.value; renderBoard(); renderDetail(); };

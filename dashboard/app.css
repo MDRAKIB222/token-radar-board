@@ -48,4 +48,8 @@ main{display:grid;grid-template-columns:1.9fr 1fr;gap:10px;align-items:start}
 canvas{width:100%;background:#101a2a;border:1px solid var(--line);border-radius:6px}
 footer{color:var(--dim);margin-top:18px;font-size:12px;border-top:1px solid var(--line);padding-top:10px}
 .neg{color:var(--red)}.pos{color:var(--mint)}
+.aside2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+#modeltab td{padding:2px 5px;font-size:11.5px}#modeltab th{padding:3px 5px}
+#detail td{padding:3px 6px}
+#detail{padding:10px 12px}#detail .wf div{padding:1px 0}#detail .flip{padding:6px 9px;margin:6px 0}
 @media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}main,.grid2,.grid3{grid-template-columns:1fr}}
