@@ -13,20 +13,23 @@ The program (`main.ts`, Node standard library only) reads the sealed DefiLlama s
 fits everything from that snapshot at run time — no name is hardcoded — and writes
 `board.json`, the dashboard data, and the judge dossier.
 
-- **Value**: median (L1) fit of `log cap ~ log TVL + shrunk category` on clean priced comps
-  (stated hygiene rules; set-aside comps named in the dashboard). Leave-one-out median miss
-  and walk-forward miss are printed on the cover, beside the flat-multiple baseline.
+- **Value**: quantile-0.45 fit of `log cap ~ log TVL + size curvature + shrunk category`
+  on clean priced comps (stated hygiene rules; set-aside comps named in the dashboard).
+  Walk-forward and leave-one-out median miss are printed on the cover, beside the
+  flat-multiple baseline and the disclosed median bias.
 - **Odds**: regularized logit for P(records a token) on dated peers that could rank or
-  already record a token; Brier/AUC printed for that population and for all dated protocols.
-- **Ranges**: leave-one-out residual quantiles; rolling-origin coverage printed next to the
-  stated band, so the P25–P75 / P10–P90 labels can be checked, not trusted.
+  already record a token, including a sibling-token term defined exactly on the cover
+  (another snapshot protocol with the same leading name word already records a token);
+  Brier/AUC printed for that population and for all dated protocols.
+- **Ranges**: leave-one-out residual quantiles widened 1.1×; rolling-origin coverage
+  printed next to the stated band, so the P25–P75 / P10–P90 labels can be checked, not trusted.
 - **Ranks**: 200 seeded bootstrap refits of both model halves give every row a rank range.
 - **Accounting**: all 758 snapshot protocols land in exactly one lane — ranked watchlist /
   off-list / early, priced comps, recorded caps, or named out-lanes (exchange, bridge,
   liquid staking, versioned/wrapped). Custody and wrapping giants are never ranked as pre-token.
 - **Farm verdicts**: 12% community drop at 2.5× early-user points weight, your share of TVL,
-  minus chain fees and 4.3% T-bill carry — net and net/hour, with sliders for position and
-  horizon, plus a per-row "what would change my mind" flip condition.
+  minus chain fees and 4.3% T-bill carry — net and net/hour both after carry, with sliders
+  for position and horizon, plus a per-row "what would change my mind" flip condition.
 
 Because every coefficient is refitted from the snapshot it is handed, a protocol that does
 not exist yet is ranked the day it appears in the data.

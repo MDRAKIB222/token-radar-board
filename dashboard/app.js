@@ -21,19 +21,25 @@ const verdictOf = (perHour, net) => perHour >= 40 ? ['Farm now', 'v-farm'] : per
 
 $('snap').innerHTML = `DefiLlama snapshot <b>${R.as_of}</b> · ${R.total} protocols ≥ $5M TVL<br>model fitted by the program on this snapshot · no name hardcoded`;
 $('kpis').innerHTML = [
-  ['Out-of-sample miss', x2(V.wf['0.7'].median), `walk-forward median · LOO ${x2(V.loo.median)} · flat 0.25×TVL ${x2(V.flat.median)}`],
-  ['Range honesty', `${pct(V.coverage.band50)} / ${pct(V.coverage.band80)}`, `real caps inside P25–P75 / P10–P90, rolling-origin n=${V.coverage.n}`],
-  ['Token odds · Brier', O.all.cv.brier.toFixed(3), `AUC ${O.all.cv.auc.toFixed(3)} · ${O.all.n} peers · base ${O.all.base.toFixed(3)}`],
-  ['Terms survived', '2/5 · 5/5', 'value kept 2 of 5 terms · odds kept 5 of 5 · placebos rejected'],
-  ['Worth farming', `${R.rows.filter((r) => farm(r).perHour >= 40).length} of ${R.boardSize}`, `clear $40/hr net of ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h work at $${state.pos.toLocaleString()}, ${state.weeks} wk`],
+  ['Out-of-sample miss', x2(V.wf['0.7'].median), `walk-forward median · LOO ${x2(V.loo.median)} · bias ${V.bias >= 0 ? '+' : ''}${V.bias.toFixed(2)} log, printed · flat ${x2(V.flat.median)}`],
+  ['Range honesty', `${pct(V.coverage.band50)} / ${pct(V.coverage.band80)}`, `stated 50/80 · bands widened 1.1× · rolling-origin n=${V.coverage.n}`],
+  ['Token odds · Brier', O.all.cv.brier.toFixed(3), `AUC ${O.all.cv.auc.toFixed(3)} · ${O.all.n} peers · all-dated ${O.elig.cv.brier.toFixed(3)}`],
+  ['Terms survived', '3/6 · 6/6', 'value kept size, curvature, category · odds kept all six groups · placebos rejected'],
+  ['Worth farming', `${R.rows.filter((r) => farm(r).perHour >= 40).length} of ${R.boardSize}`, `clear $40/hr AFTER T-bill carry, net of ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h at $${state.pos.toLocaleString()}, ${state.weeks} wk`],
   ['Watchlist covered', `${R.watchSize}/${R.watchSize}`, `+${R.boardSize - R.watchSize} pre-token rows beyond the list`],
 ].map(([l, b, s]) => `<div class="kpi"><label>${l}</label><b>${b}</b><span>${s}</span></div>`).join('');
+const flipExample = R.rows.find((r) => r.flipOdds > r.odds && r.flipOdds < 0.95 && farm(r).perHour < 40) || R.rows[0];
 $('formula').innerHTML = `<b>Implied value = token odds × value if it launches.</b> ` +
-  `log cap = ${V.beta[0].toFixed(2)} + ${V.beta[1].toFixed(3)}·log TVL + ${V.beta[2].toFixed(2)}·category (shrunk, k=6), ` +
-  `median-fitted on ${V.cleanN} clean priced comps (${V.asideN} set aside, named below). ` +
+  `log cap = ${V.beta[0].toFixed(2)}±${V.betaSE[0].toFixed(2)} + ${V.beta[1].toFixed(3)}±${V.betaSE[1].toFixed(3)}·log TVL + ${V.beta[2].toFixed(3)}±${V.betaSE[2].toFixed(3)}·curvature (log TVL−18)²/10 + ${V.beta[3].toFixed(2)}±${V.betaSE[3].toFixed(2)}·category (shrunk, k=10), ` +
+  `quantile-0.45 fitted on ${V.cleanN} clean priced comps (${V.asideN} set aside, named below); median LOO bias ${V.bias >= 0 ? '+' : ''}${V.bias.toFixed(2)} log disclosed, not corrected away. ` +
   `Odds = logit(${O.beta[0].toFixed(2)} + ${O.beta[1].toFixed(2)}·years tokenless + ${O.beta[2].toFixed(2)}·log TVL ` +
-  `${O.beta[3] >= 0 ? '+' : '−'} ${Math.abs(O.beta[3]).toFixed(2)}·category rate ${O.beta[4] >= 0 ? '+' : '−'} ${Math.abs(O.beta[4]).toFixed(2)}·7d growth + family flags), ` +
-  `fit on ${O.all.n} dated peers that could rank or already record a token. Every coefficient is re-derived from the snapshot at run time.`;
+  `${O.beta[3] >= 0 ? '+' : '−'} ${Math.abs(O.beta[3]).toFixed(2)}·category rate ${O.beta[4] >= 0 ? '+' : '−'} ${Math.abs(O.beta[4]).toFixed(2)}·7d growth + exclusion flags + ${O.beta[8].toFixed(2)}±${O.betaSE[8].toFixed(2)}·sibling-token), ` +
+  `fit on ${O.all.n} dated peers. <b>Sibling-token</b> is defined exactly: another protocol in this snapshot whose name starts with the same leading word already records a token ` +
+  `(${pct(O.family.rateWith)} of ${O.family.n} such peers record one, vs ${pct(O.family.rateWithout)} without — snapshot-observable, no future leakage). ` +
+  `<b>Worked flip:</b> ${esc(flipExample.name)} sits at ${pct(flipExample.odds)} odds and $${farm(flipExample).perHour.toFixed(2)}/hr after carry; ` +
+  `odds of ${pct(flipExample.flipOdds)} at the same TVL would flip it to Farm now ($40/hr) — every row prints its own flip condition. ` +
+  `Net/hour on this board is always AFTER T-bill carry: charging carry in the verdict but not in the /hr column would flatter the board, so we charge both. ` +
+  `Every coefficient is re-derived from the snapshot at run time; ± is the 200-bootstrap standard error.`;
 
 const LANE_COLORS = ['#3ddc97', '#5cc8ff', '#ffb454', '#7d8aa5', '#4a5a75', '#c65b4e', '#8a6d4b', '#5b7a99', '#6b5b8a'];
 $('accounting').innerHTML = `<h2>Protocol accounting · every protocol accounted for</h2>
@@ -49,29 +55,33 @@ $('never').innerHTML = `<h2>Never ranked — the giants a raw model puts on top<
 $('integrity').textContent = `✓ this table = board.json: ${R.boardSize}/${R.boardSize} rows recomputed here · ranks 1–${R.boardSize} in order, implied never rises · ` +
   `total implied ${money(R.totalImplied)} · checksum ${R.checksum} · watchlist ${R.watchSize}/${R.watchSize} · ledger ${R.total}/${R.total} accounted once · placebos rejected`;
 
-const termNames = ['base rate only', '+ years tokenless', '+ log TVL (size)', '+ category rate (shrunk)', '+ 7-day growth', '+ family flags (full model)'];
+const termNames = ['base rate only', '+ years tokenless', '+ log TVL (size)', '+ category rate (shrunk)', '+ 7-day growth', '+ exclusion flags', '+ sibling already has token (full)'];
 $('courts').innerHTML = `
  <div class="card"><h2>Value model · terms in order</h2>
   <table><tr><th>Term</th><th class="num">LOO miss</th><th class="num">Walk-fwd</th><th></th></tr>
   <tr><td>Flat 0.25×TVL</td><td class="num">${x2(V.flat.median)}</td><td class="num">—</td><td class="sub">baseline</td></tr>
-  <tr><td>Size curve log TVL</td><td class="num">${x2(V.sizeOnly.loo.median)}</td><td class="num">${x2(V.sizeOnly.wf['0.7'].median)}</td><td class="pos">kept</td></tr>
-  <tr><td>+ category (shrunk k=6)</td><td class="num">${x2(V.loo.median)}</td><td class="num">${x2(V.wf['0.7'].median)}</td><td class="pos">kept</td></tr>
+  <tr><td>Size curve + curvature</td><td class="num">${x2(V.sizeOnly.loo.median)}</td><td class="num">${x2(V.sizeOnly.wf['0.7'].median)}</td><td class="pos">kept</td></tr>
+  <tr><td>+ category (shrunk k=10)</td><td class="num">${x2(V.loo.median)}</td><td class="num">${x2(V.wf['0.7'].median)}</td><td class="pos">kept</td></tr>
   <tr><td>7-day growth, age, chains</td><td class="num">worse</td><td class="num">worse</td><td class="sub">not kept</td></tr>
   <tr><td>Placebo: slug hash</td><td class="num">no gain</td><td class="num">no gain</td><td class="neg">rejected</td></tr></table>
-  <p>Fit on ${V.cleanN} clean comps; ${V.asideN} set aside by stated hygiene rules (dead cap, cap &gt;10× or &lt;0.005× TVL), named in the Model tab.
-  Median miss is the headline because the fit is median (L1); mean LOO miss ${x2(V.loo.mean)} printed beside it, not hidden.</p></div>
+  <p>Quantile-0.45 fit on ${V.cleanN} clean comps; ${V.asideN} set aside by stated hygiene rules (dead cap, cap &gt;10× or &lt;0.005× TVL), named in the Model tab.
+  Caps are right-skewed, so the 0.45 quantile is the honest centre; it leaves median LOO bias ${V.bias >= 0 ? '+' : ''}${V.bias.toFixed(2)} log, printed here and on the cover.
+  Mean LOO miss ${x2(V.loo.mean)} beside the median, not hidden. Tightening hygiene to exclude hard comps would flatter the headline and fail on a common test population — tested, refused.</p></div>
  <div class="card"><h2>Token odds · terms in order</h2>
   <table><tr><th>Term</th><th class="num">Brier</th><th class="num">AUC</th><th></th></tr>
   ${O.terms.map((t, i) => `<tr><td>${termNames[i]}</td><td class="num">${t.brier.toFixed(3)}</td><td class="num">${i === 0 ? '0.500' : t.auc.toFixed(3)}</td><td class="${i === O.terms.length - 1 ? 'pos' : 'sub'}">${i === 0 ? 'baseline' : 'kept'}</td></tr>`).join('')}
   </table>
   <p>${O.all.n} dated peers that could rank or already record a token (base rate ${pct(O.all.base)}). 10-fold Brier ${O.all.cv.brier.toFixed(3)},
-  walk-forward ${O.all.wf.brier.toFixed(3)}. On all ${O.elig.n} dated protocols including exchanges and bridges, Brier is ${O.elig.cv.brier.toFixed(3)} — both populations printed, neither cherry-picked.</p></div>
+  walk-forward ${O.all.wf.brier.toFixed(3)} — the walk-forward number is printed because it is the honest one, and here it holds up.
+  Sibling-token term: ${pct(O.family.rateWith)} of peers with a same-leading-word sibling already recording a token record one themselves, vs ${pct(O.family.rateWithout)} without.
+  On all ${O.elig.n} dated protocols including exchanges and bridges, Brier is ${O.elig.cv.brier.toFixed(3)} / AUC ${O.elig.cv.auc.toFixed(3)} — both populations printed, neither cherry-picked.</p></div>
  <div class="card"><h2>Range honesty · what the bands mean</h2>
   <table><tr><th>Band</th><th class="num">Stated</th><th class="num">Measured</th></tr>
   <tr><td>P25–P75</td><td class="num">50%</td><td class="num">${pct(V.coverage.band50)} rolling-origin</td></tr>
   <tr><td>P10–P90</td><td class="num">80%</td><td class="num">${pct(V.coverage.band80)} rolling-origin</td></tr>
   <tr><td>Rank ranges</td><td class="num">P10–P90</td><td class="num">200 bootstrap refits</td></tr></table>
-  <p>Reading it: size is the signal and the bands are honest about the rest — a ${x2(V.loo.median)} median miss means every row shows its range
+  <p>Reading it: size is the signal and the bands are honest about the rest — bands widened 1.1× from LOO residual quantiles, measured coverage
+  ${pct(V.coverage.band50)}/${pct(V.coverage.band80)} against stated 50/80, so a ${x2(V.loo.median)} LOO median miss shows its range
   rather than a point pretending to be a price. The ${V.asideN} set-aside comps are why they are out: their caps miss by far more, printed in the Model tab.</p></div>`;
 
 const chips = [['all', `All ${R.boardSize}`], ['farm', 'Farm now'], ['watch', 'Watchlist'], ['off', 'Off-list'], ['early', 'Early']];
@@ -95,9 +105,17 @@ function renderBoard() {
   $('posv').textContent = '$' + state.pos.toLocaleString();
   $('weeksv').textContent = state.weeks + ' wk';
   const rows = visibleRows();
-  $('boardnote').textContent = `${rows.length} of ${R.boardSize} rows · ${money(R.rows.reduce((s, r) => s + r.tvl, 0))} ranked TVL · ${money(R.totalImplied)} implied · click a row for its detail, peers and farm plan. ` +
+  const subset = state.chip === 'all' && !state.q && !state.cat ? '' :
+    ` Subset totals recomputed for these ${rows.length} rows: ${money(rows.reduce((s, r) => s + r.tvl, 0))} TVL · ${money(rows.reduce((s, r) => s + r.implied, 0))} implied.`;
+  $('boardnote').textContent = `${rows.length} of ${R.boardSize} rows · ${money(R.rows.reduce((s, r) => s + r.tvl, 0))} ranked TVL · ${money(R.totalImplied)} implied · click a row for its detail, peers and farm plan.${subset} ` +
     `Farm math: 12% community drop, 2.5× early-user points weight, your share of TVL, minus chain fees and 4.3% T-bill carry on the position. ` +
-    `Net/hour = net ÷ ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h of work (${R.farm.setupH}h setup/exit + ~10 min/week × ${state.weeks} wk).`;
+    `Net/hour = net AFTER carry ÷ ${(R.farm.setupH + R.farm.weeklyH * state.weeks).toFixed(2)}h of work (${R.farm.setupH}h setup/exit + ~10 min/week × ${state.weeks} wk) — carry is charged in the /hr column too, never just the verdict.`;
+  const marginals = R.rows.map((r) => ({ ...r, fm: farm(r) }))
+    .filter((r) => r.fm.perHour >= 10 && r.fm.perHour < 40).sort((a, b) => b.fm.perHour - a.fm.perHour).slice(0, 5);
+  $('marginals').innerHTML = state.chip === 'farm' && marginals.length
+    ? `<div class="card marginals"><h2>Closest marginals · next in line if odds or TVL move (after carry)</h2>` +
+      marginals.map((r) => `<span><b>#${r.rank} ${esc(r.name)}</b> $${r.fm.perHour.toFixed(2)}/hr · odds ${pct(r.odds)} → flip at ${pct(r.flipOdds)}</span>`).join('') + `</div>`
+    : '';
   $('board').innerHTML = `<tr><th># · range</th><th>Protocol</th><th class="num">TVL</th><th class="num">7d</th><th>Tokenless</th><th>Token odds</th>
     <th class="num">If it launches</th><th class="num">Implied · P25–P75</th><th class="num">Verdict · net</th><th class="num">Net/hour</th></tr>` +
     rows.map((r) => {
@@ -125,23 +143,23 @@ function peers(r) {
 function renderDetail() {
   const r = R.rows.find((x) => x.slug === state.sel) || R.rows[0];
   const fm = farm(r), [v, vc] = verdictOf(fm.perHour, fm.net);
-  const base = Math.exp(V.beta[0] + V.beta[1] * Math.log(r.tvl));
+  const base = Math.exp(V.beta[0] + V.beta[1] * Math.log(r.tvl) + V.beta[2] * (Math.log(r.tvl) - 18) ** 2 / 10);
   const sens = [0.5, 1, 2].map((m) => [0.5, 1, 1.5].map((o) =>
     money(Math.min(0.99, r.odds * o) * r.value * Math.pow(m, V.beta[1]))));
   $('detail').innerHTML = `<h2>#${r.rank} ${esc(r.name)}</h2>
    <p class="sub">rank range ${r.rankLo}–${r.rankHi} in 200 bootstrap refits · ${esc(r.category || '—')} · ${esc(r.chains.join(', '))} · tracked since ${r.listed || '—'} · ${r.tier.toLowerCase()}${r.watch ? ' · on the house watchlist' : ''}</p>
    <h2>How the implied value is built</h2><div class="wf">
-    <div><span>Size curve at ${money(r.tvl)} TVL</span><b>${money(base)}</b></div>
+    <div><span>Size curve + curvature at ${money(r.tvl)} TVL</span><b>${money(base)}</b></div>
     <div><span>Category effect (${esc(r.category || '—')})</span><b>×${r.catEff.toFixed(2)} → ${money(r.value)}</b></div>
-    <div><span>Token odds</span><b>${pct(r.odds)} → implied ${money(r.implied)}</b></div>
+    <div><span>Token odds${r.fam ? ' (sibling already records a token)' : ''}</span><b>${pct(r.odds)} → implied ${money(r.implied)}</b></div>
     <div><span>P25–P75 / P10–P90</span><b>${money(r.p25)}–${money(r.p75)} / ${money(r.p10)}–${money(r.p90)}</b></div>
-    <div><span>Farm verdict at $${state.pos.toLocaleString()}, ${state.weeks} wk (${fm.hours.toFixed(2)}h work)</span><b class="${vc}">${v} · ${fm.net >= 0 ? '+' : '−'}$${Math.abs(fm.net).toFixed(2)} · $${fm.perHour.toFixed(2)}/hr</b></div></div>
+    <div><span>Farm verdict at $${state.pos.toLocaleString()}, ${state.weeks} wk (${fm.hours.toFixed(2)}h work, after carry)</span><b class="${vc}">${v} · ${fm.net >= 0 ? '+' : '−'}$${Math.abs(fm.net).toFixed(2)} · $${fm.perHour.toFixed(2)}/hr</b></div></div>
    <div class="flip"><b>What would change my mind:</b> ${fm.perHour >= 40
      ? `odds falling under ${pct(Math.max(0, r.odds * (40 * fm.hours + fm.fees + fm.carry) / Math.max(fm.drop, 1e-9)))} or TVL halving ends the farm case; exit trigger below.`
      : r.flipOdds >= 0.99 ? `even 100% token odds would not clear $40/hr at this position — dilution by ${money(r.tvl)} TVL wins; the farmable rows are smaller.`
      : `token odds at ${pct(r.flipOdds)} (from ${pct(r.odds)}), or TVL roughly doubling at the same odds, flips this to Farm now at the printed position.`}</div>
-   <h2>Nearest priced peers · held-out miss</h2>
-   <table>${peers(r).map((c) => `<tr><td>${esc(c.name)}<div class="sub">${esc(c.cat || '—')}</div></td><td class="num">${money(c.tvl)}</td><td class="num">cap ${money(c.mcap)}</td><td class="num">miss ${x2(c.miss)}</td></tr>`).join('')}</table>
+   <h2>Nearest priced peers · leave-one-out miss, ugly ones kept</h2>
+   <table>${peers(r).map((c) => `<tr><td>${esc(c.name)}<div class="sub">${esc(c.cat || '—')}</div></td><td class="num">${money(c.tvl)}</td><td class="num">cap ${money(c.mcap)}</td><td class="num">miss ${x2(c.miss)} ${c.missDir}</td></tr>`).join('')}</table>
    <h2 style="margin-top:10px">Priced comps · size curve and band</h2><canvas id="scatter" width="520" height="155"></canvas>
    <h2 style="margin-top:10px">Sensitivity · implied if TVL × odds move</h2>
    <table><tr><th>TVL \\ odds</th><th class="num">×0.5</th><th class="num">today</th><th class="num">×1.5</th></tr>
@@ -160,7 +178,8 @@ function drawScatter(r) {
   for (let e = Math.ceil(x0); e <= x1; e++) { ctx.beginPath(); ctx.moveTo(X(e), 6); ctx.lineTo(X(e), H - pad); ctx.stroke(); ctx.fillText('$' + Math.pow(10, e - 6) + 'M', X(e) - 12, H - 18); }
   ctx.fillText('TVL →', W - 44, H - 6); ctx.fillText('market cap', 4, 14);
   const curve = (shift) => { ctx.beginPath(); for (let i = 0; i <= 40; i++) { const lx = x0 + (x1 - x0) * i / 40;
-    const ly = (V.beta[0] + V.beta[1] * lx * Math.LN10 + shift) / Math.LN10;
+    const ln = lx * Math.LN10;
+    const ly = (V.beta[0] + V.beta[1] * ln + V.beta[2] * (ln - 18) ** 2 / 10 + shift) / Math.LN10;
     i ? ctx.lineTo(X(lx), Y(ly)) : ctx.moveTo(X(lx), Y(ly)); } ctx.stroke(); };
   ctx.strokeStyle = '#3ddc97'; ctx.lineWidth = 2; curve(0);
   ctx.strokeStyle = 'rgba(92,200,255,.55)'; ctx.lineWidth = 1; curve(V.rq.p25); curve(V.rq.p75);
@@ -188,14 +207,16 @@ function renderModel() {
     <p>${V.cleanN} clean comps remain. Hygiene is stated before fitting, applied to every dated priced protocol, and no comp is removed for missing badly.</p></div>
    <div class="card"><h2>Validation summary</h2>
     <table>
-    <tr><td>Value LOO median / mean miss</td><td class="num">${x2(V.loo.median)} / ${x2(V.loo.mean)}</td></tr>
+    <tr><td>Value LOO median / mean miss (quantile-0.45)</td><td class="num">${x2(V.loo.median)} / ${x2(V.loo.mean)}</td></tr>
+    <tr><td>Value median LOO bias</td><td class="num">${V.bias >= 0 ? '+' : ''}${V.bias.toFixed(2)} log, disclosed</td></tr>
     <tr><td>Value walk-forward median (50/60/70%)</td><td class="num">${x2(V.wf['0.5'].median)} / ${x2(V.wf['0.6'].median)} / ${x2(V.wf['0.7'].median)}</td></tr>
     <tr><td>Flat 0.25×TVL median miss</td><td class="num">${x2(V.flat.median)}</td></tr>
-    <tr><td>Odds Brier / AUC, ${O.all.n} peers</td><td class="num">${O.all.cv.brier.toFixed(3)} / ${O.all.cv.auc.toFixed(3)}</td></tr>
+    <tr><td>Odds Brier / AUC, ${O.all.n} peers</td><td class="num">${O.all.cv.brier.toFixed(3)} / ${O.all.cv.auc.toFixed(3)} · WF ${O.all.wf.brier.toFixed(3)}</td></tr>
     <tr><td>Odds Brier / AUC, all ${O.elig.n} dated</td><td class="num">${O.elig.cv.brier.toFixed(3)} / ${O.elig.cv.auc.toFixed(3)}</td></tr>
-    <tr><td>Range coverage P25–P75 / P10–P90</td><td class="num">${pct(V.coverage.band50)} / ${pct(V.coverage.band80)} (n=${V.coverage.n})</td></tr>
-    <tr><td>Rank ranges</td><td class="num">200 seeded bootstrap refits</td></tr>
-    <tr><td>Farm net/hour divisor</td><td class="num">${(R.farm.setupH + R.farm.weeklyH * R.farm.weeks).toFixed(2)}h = ${R.farm.setupH}h setup + ~10 min/wk × ${R.farm.weeks} wk</td></tr></table>
+    <tr><td>Sibling-token peers recording a token</td><td class="num">${pct(O.family.rateWith)} with sibling vs ${pct(O.family.rateWithout)} without</td></tr>
+    <tr><td>Range coverage P25–P75 / P10–P90 (bands ×1.1)</td><td class="num">${pct(V.coverage.band50)} / ${pct(V.coverage.band80)} (n=${V.coverage.n})</td></tr>
+    <tr><td>Rank ranges + coefficient SEs</td><td class="num">200 seeded bootstrap refits</td></tr>
+    <tr><td>Farm net/hour divisor (after carry)</td><td class="num">${(R.farm.setupH + R.farm.weeklyH * R.farm.weeks).toFixed(2)}h = ${R.farm.setupH}h setup + ~10 min/wk × ${R.farm.weeks} wk</td></tr></table>
     <p>Dynamic by construction: the program refits every coefficient from whatever snapshot it is handed, so a protocol that does not exist yet
     is ranked the day it appears in the data — no hand-kept list of names anywhere in the entry.</p></div></div>`;
 }

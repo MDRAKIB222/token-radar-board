@@ -10,8 +10,9 @@ header{display:flex;justify-content:space-between;gap:20px;align-items:flex-star
 .kpi{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--mint);border-radius:6px;padding:8px 10px}
 .kpi label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);display:block}
 .kpi b{font-size:19px;display:block;margin:1px 0}.kpi span{color:var(--dim);font-size:11px}
-.formula{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 11px;margin:7px 0;font-family:ui-monospace,Menlo,monospace;font-size:12px}
-.formula b{color:var(--mint)}
+.formula{background:#e9eff8;color:#16233a;border:1px solid #b9c8de;border-radius:6px;padding:7px 12px;margin:7px 0;font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.55}
+.formula b{color:#0a6b45}
+.marginals{margin:0 0 8px}.marginals span{display:inline-block;margin:2px 14px 2px 0;color:var(--dim)}.marginals b{color:var(--ink)}
 .grid2{display:grid;grid-template-columns:1.55fr 1fr;gap:8px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 11px}
 .card.warn{border-color:#5a3a2a;background:#1e1a24}.card p{margin:4px 0;color:var(--dim)}.card p b{color:var(--ink)}
@@ -24,7 +25,7 @@ th{text-align:left;color:var(--dim);font-size:10px;letter-spacing:.08em;text-tra
 td{padding:4px 6px;border-bottom:1px solid #1b2940;vertical-align:top}
 tr.row{cursor:pointer}tr.row:hover{background:#182740}tr.sel{background:#1c3050}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.badge{font-size:9px;letter-spacing:.06em;padding:1px 5px;border-radius:3px;background:#23402f;color:var(--mint);vertical-align:2px}
+.badge{font-size:9px;letter-spacing:.06em;padding:1px 5px;border-radius:3px;background:#23402f;color:var(--mint);vertical-align:2px;white-space:nowrap}
 .badge.off{background:#3d341f;color:var(--amber)}.badge.early{background:#22344d;color:var(--cyan)}
 .sub{color:var(--dim);font-size:11px}.oddsbar{display:inline-block;width:52px;height:7px;background:#22344d;border-radius:3px;vertical-align:middle;margin-right:5px}
 .oddsbar i{display:block;height:100%;background:var(--amber);border-radius:3px}
